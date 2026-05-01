@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: fu2fa
+  datasource:
+    url: jdbc:postgresql://localhost:5432/fu2fa
+    username: postgres
+    password: 12345
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+server:
+  port: 8002

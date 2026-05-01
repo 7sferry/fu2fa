@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>fu2fa</title>
+    <script src="https://cdn.jsdelivr.net/npm/qrious@4.0.2/dist/qrious.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #0f0f0f;
+            color: #e0e0e0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        nav {
+            width: 100%;
+            background: #1a1a1a;
+            border-bottom: 1px solid #2a2a2a;
+            padding: 16px 0;
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        nav button {
+            background: #2a2a2a;
+            color: #e0e0e0;
+            border: 1px solid #3a3a3a;
+            padding: 10px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+
+        nav button:hover { background: #3a3a3a; }
+        nav button.active { background: #4a9eff; color: #fff; border-color: #4a9eff; }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            padding: 32px 16px;
+        }
+
+        .view { display: none; }
+        .view.active { display: block; }
+
+        h2 {
+            font-size: 24px;
+            margin-bottom: 24px;
+            color: #fff;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px 12px;
+            background: #1a1a1a;
+            border: 1px solid #3a3a3a;
+            border-radius: 6px;
+            color: #e0e0e0;
+            font-size: 14px;
+            outline: none;
+        }
+
+        input:focus { border-color: #4a9eff; }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            background: #4a9eff;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: background 0.2s;
+        }
+
+        .btn:hover { background: #3a8eef; }
+        .btn:disabled { background: #333; cursor: not-allowed; }
+
+        .msg {
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .msg.error { display: block; background: #3a1515; color: #ff6b6b; border: 1px solid #5a2020; }
+        .msg.success { display: block; background: #153a15; color: #6bff6b; border: 1px solid #205a20; }
+
+        .totp-setup {
+            display: none;
+            margin-top: 24px;
+            padding: 20px;
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .totp-setup.active { display: block; }
+
+        .totp-setup p {
+            margin-bottom: 12px;
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        .totp-setup .secret-key {
+            font-family: monospace;
+            font-size: 16px;
+            color: #4a9eff;
+            background: #0f0f0f;
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin: 12px 0;
+            word-break: break-all;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 16px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #2a2a2a;
+            font-size: 14px;
+        }
+
+        th {
+            color: #aaa;
+            font-weight: 600;
+            background: #1a1a1a;
+        }
+
+        td { color: #e0e0e0; }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .badge.on { background: #153a15; color: #6bff6b; }
+        .badge.off { background: #3a1515; color: #ff6b6b; }
+
+        #logoutBtn {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<nav>
+    <button id="navRegister" class="active" onclick="showView('register')">Register</button>
+    <button id="navLogin" onclick="showView('login')">Login</button>
+    <button id="navUsers" onclick="showView('users')">Users</button>
+    <button id="logoutBtn" onclick="logout()">Logout</button>
+</nav>
+
+<div class="container">
+    <!-- Register -->
+    <div id="registerView" class="view active">
+        <h2>Register</h2>
+        <div id="registerMsg" class="msg"></div>
+        <form onsubmit="register(event)">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="regUsername" required>
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="regEmail" required>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="regPassword" required>
+            </div>
+            <button type="submit" class="btn">Register</button>
+        </form>
+
+        <div id="totpSetup" class="totp-setup">
+            <h3 style="color:#fff; margin-bottom:12px;">Setup 2FA</h3>
+            <p>Scan the QR code with your authenticator app (Google Authenticator, Authy, etc.)</p>
+            <canvas id="qrCanvas" style="margin:16px auto; display:block; border-radius:8px;"></canvas>
+            <p>Or enter this secret manually:</p>
+            <div id="secretKey" class="secret-key"></div>
+            <div class="form-group" style="margin-top:16px; text-align:left;">
+                <label>Enter the 6-digit code from your app</label>
+                <input type="text" id="totpCode" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required>
+            </div>
+            <button class="btn" onclick="verifyTotp()">Verify & Enable 2FA</button>
+        </div>
+    </div>
+
+    <!-- Login -->
+    <div id="loginView" class="view">
+        <h2>Login</h2>
+        <div id="loginMsg" class="msg"></div>
+        <form onsubmit="login(event)">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="loginUsername" required>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="loginPassword" required>
+            </div>
+            <div class="form-group">
+                <label>2FA Code</label>
+                <input type="text" id="loginTotp" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required>
+            </div>
+            <button type="submit" class="btn">Login</button>
+        </form>
+    </div>
+
+    <!-- Users -->
+    <div id="usersView" class="view">
+        <h2>All Users</h2>
+        <div id="usersMsg" class="msg"></div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Username</th>
+                    <th>Email</th>
+                    <th>2FA</th>
+                    <th>Created</th>
+                </tr>
+            </thead>
+            <tbody id="usersTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let registeredUsername = '';
+
+    function showView(view) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.querySelectorAll('nav button:not(#logoutBtn)').forEach(b => b.classList.remove('active'));
+        document.getElementById(view + 'View').classList.add('active');
+        document.getElementById('nav' + view.charAt(0).toUpperCase() + view.slice(1)).classList.add('active');
+
+        if (view === 'users') loadUsers();
+    }
+
+    function showMsg(id, text, type) {
+        const el = document.getElementById(id);
+        el.textContent = text;
+        el.className = 'msg ' + type;
+    }
+
+    function clearMsg(id) {
+        const el = document.getElementById(id);
+        el.className = 'msg';
+        el.textContent = '';
+    }
+
+    async function register(e) {
+        e.preventDefault();
+        clearMsg('registerMsg');
+
+        const body = {
+            username: document.getElementById('regUsername').value,
+            email: document.getElementById('regEmail').value,
+            password: document.getElementById('regPassword').value
+        };
+
+        try {
+            const res = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json();
+
+            if (!data.success) {
+                showMsg('registerMsg', data.message, 'error');
+                return;
+            }
+
+            registeredUsername = body.username;
+            showMsg('registerMsg', 'Account created! Now set up 2FA below.', 'success');
+
+            document.getElementById('secretKey').textContent = data.data.totpSecret;
+            document.getElementById('totpSetup').classList.add('active');
+
+            new QRious({
+                element: document.getElementById('qrCanvas'),
+                value: data.data.qrCodeUri,
+                size: 200,
+                foreground: '#ffffff',
+                background: '#1a1a1a'
+            });
+        } catch (err) {
+            console.error(err)
+            showMsg('registerMsg', 'Network error', 'error');
+        }
+    }
+
+    async function verifyTotp() {
+        clearMsg('registerMsg');
+        const code = document.getElementById('totpCode').value;
+
+        try {
+            const res = await fetch('/api/auth/verify-totp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: registeredUsername, code: code })
+            });
+            const data = await res.json();
+
+            if (!data.success) {
+                showMsg('registerMsg', data.message, 'error');
+                return;
+            }
+
+            showMsg('registerMsg', '2FA enabled! You can now log in.', 'success');
+            document.getElementById('totpSetup').classList.remove('active');
+        } catch (err) {
+            console.error(err)
+            showMsg('registerMsg', 'Network error', 'error');
+        }
+    }
+
+    async function login(e) {
+        e.preventDefault();
+        clearMsg('loginMsg');
+
+        const body = {
+            username: document.getElementById('loginUsername').value,
+            password: document.getElementById('loginPassword').value,
+            totpCode: document.getElementById('loginTotp').value
+        };
+
+        try {
+            const res = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json();
+
+            if (!data.success) {
+                showMsg('loginMsg', data.message, 'error');
+                return;
+            }
+
+            showMsg('loginMsg', 'Login successful!', 'success');
+            document.getElementById('logoutBtn').style.display = 'inline-block';
+            showView('users');
+        } catch (err) {
+            console.error(err)
+            showMsg('loginMsg', 'Network error', 'error');
+        }
+    }
+
+    async function logout() {
+        try {
+            await fetch('/api/auth/logout', { method: 'POST' });
+        } catch (e) {}
+        document.getElementById('logoutBtn').style.display = 'none';
+        showView('login');
+        showMsg('loginMsg', 'Logged out successfully.', 'success');
+    }
+
+    async function loadUsers() {
+        clearMsg('usersMsg');
+        try {
+            const res = await fetch('/api/users');
+            if (res.status === 401 || res.status === 403) {
+                showMsg('usersMsg', 'Please log in to view users.', 'error');
+                document.getElementById('usersTable').innerHTML = '';
+                return;
+            }
+            const users = await res.json();
+            const tbody = document.getElementById('usersTable');
+            tbody.innerHTML = users.map(u => `
+                <tr>
+                    <td>${u.id}</td>
+                    <td>${u.username}</td>
+                    <td>${u.email}</td>
+                    <td><span class="badge ${u.totpEnabled ? 'on' : 'off'}">${u.totpEnabled ? 'ON' : 'OFF'}</span></td>
+                    <td>${new Date(u.createdAt).toLocaleDateString()}</td>
+                </tr>
+            `).join('');
+        } catch (err) {
+            showMsg('usersMsg', 'Failed to load users.', 'error');
+        }
+    }
+</script>
+
+</body>
+</html>
